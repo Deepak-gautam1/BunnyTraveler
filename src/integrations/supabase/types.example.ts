@@ -20,8 +20,8 @@ export type Database = {
   };
 };
 
-export type Tables<T extends string> = Record<string, never>;
-export type TablesInsert<T extends string> = Record<string, never>;
-export type TablesUpdate<T extends string> = Record<string, never>;
-export type Enums<T extends string> = never;
-export type CompositeTypes<T extends string> = never;
+export type Tables<_T extends string> = Record<string, never>;
+export type TablesInsert<_T extends string> = Record<string, never>;
+export type TablesUpdate<_T extends string> = Record<string, never>;
+export type Enums<_T extends string> = never;
+export type CompositeTypes<_T extends string> = never;

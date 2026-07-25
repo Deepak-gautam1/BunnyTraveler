@@ -48,7 +48,8 @@ export default function PhotoGallery({
     // Trip creator always has access
     if (user.id === tripCreatorId) {
       setHasAccess(true);
-      fetchPhotos();
+      fetchPhotos(true);
+      setLoading(false);
       return;
     }
 
@@ -68,7 +69,7 @@ export default function PhotoGallery({
         setHasAccess(isParticipantInDb);
 
         if (isParticipantInDb) {
-          fetchPhotos();
+          fetchPhotos(true);
         }
       }
     } catch {
@@ -78,8 +79,8 @@ export default function PhotoGallery({
     }
   };
 
-  const fetchPhotos = async () => {
-    if (!hasAccess) return;
+  const fetchPhotos = async (access: boolean = hasAccess) => {
+    if (!access) return;
 
     try {
       const { data, error } = await supabase

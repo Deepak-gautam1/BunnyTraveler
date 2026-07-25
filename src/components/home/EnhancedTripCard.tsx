@@ -55,7 +55,7 @@ interface EnhancedTripCardProps {
   onClick?: () => void;
   onChatClick?: () => void;
   onLikeClick?: (e: React.MouseEvent) => void; // ✅ FIX 1: Accept event parameter
-  onBookmarkClick?: () => void;
+  onBookmarkClick?: () => Promise<boolean> | void;
   onStatusChange?: (newStatus: TripStatus) => void;
 }
 
@@ -297,8 +297,13 @@ const EnhancedTripCard = ({
   };
 
   const handleBookmark = async (_tripId: number): Promise<boolean> => {
-    setBookmarked(!bookmarked);
-    onBookmarkClick?.();
+    const previousBookmarked = bookmarked;
+    setBookmarked(!previousBookmarked);
+    const result = await onBookmarkClick?.();
+    if (result === false) {
+      setBookmarked(previousBookmarked);
+      return false;
+    }
     return true;
   };
 

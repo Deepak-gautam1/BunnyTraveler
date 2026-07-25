@@ -34,7 +34,21 @@ export const ensureProfileExists = async (user: User): Promise<UserProfileData |
         .select()
         .single();
 
-      if (createError) return null;
+      if (createError) {
+        if (createError.code === "23505") {
+          // A concurrent call already won the insert race (e.g. getInitialSession
+          // and onAuthStateChange firing together on initial mount). Re-fetch the
+          // now-existing profile instead of returning null.
+          const { data: raceProfile } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", user.id)
+            .single();
+
+          return raceProfile ?? null;
+        }
+        return null;
+      }
       return newProfile;
     }
 

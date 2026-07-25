@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { User } from "@supabase/supabase-js";
+import {
+  User,
+  RealtimePostgresInsertPayload,
+  RealtimePostgresUpdatePayload,
+} from "@supabase/supabase-js";
 
 export interface ConversationWithDetails {
   participantId: string;
@@ -267,76 +271,124 @@ export const useMessages = (user: User | null) => {
   useEffect(() => {
     if (!user) return;
 
-    const messageChannel = supabase
-      .channel("private_messages")
+    // ✅ Shared INSERT handler, reused by both the "received" and "sent"
+    // channels below so behavior is identical no matter which channel
+    // delivered the event.
+    const handleInsert = (
+      payload: RealtimePostgresInsertPayload<Record<string, unknown>>,
+    ) => {
+      const newMessage = payload.new as {
+        sender_id: string;
+        receiver_id: string;
+        content: string;
+        created_at: string;
+        id: number;
+        trip_id?: number | null;
+        read_at?: string | null;
+      };
+
+      // ✅ Only update current conversation if viewing it
+      if (
+        selectedParticipantId &&
+        (newMessage.sender_id === selectedParticipantId ||
+          newMessage.receiver_id === selectedParticipantId)
+      ) {
+        // Add new message to current conversation only if it's not our own optimistic update
+        const isOwnMessage = newMessage.sender_id === user.id;
+        if (!isOwnMessage) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              ...newMessage,
+              isOwn: false,
+            },
+          ]);
+        }
+      }
+
+      // ✅ Smart conversation updates - only update specific conversation
+      const partnerId =
+        newMessage.sender_id === user.id
+          ? newMessage.receiver_id
+          : newMessage.sender_id;
+
+      setConversations((prev) => {
+        const updatedConversations = prev.map((conv) => {
+          if (conv.participantId === partnerId) {
+            return {
+              ...conv,
+              lastMessage: newMessage.content,
+              lastMessageTime: getTimeAgo(newMessage.created_at),
+              // Increment unread count only if it's not our own message
+              unreadCount:
+                newMessage.sender_id === user.id
+                  ? conv.unreadCount
+                  : conv.unreadCount + 1,
+            };
+          }
+          return conv;
+        });
+
+        // Sort conversations by latest message
+        return updatedConversations.sort((a, b) => {
+          if (a.participantId === partnerId) return -1;
+          if (b.participantId === partnerId) return 1;
+          return 0;
+        });
+      });
+    };
+
+    // ✅ Shared UPDATE handler, reused by both the "received" and "sent"
+    // channels below so behavior is identical no matter which channel
+    // delivered the event.
+    const handleUpdate = (
+      payload: RealtimePostgresUpdatePayload<Record<string, unknown>>,
+    ) => {
+      const updatedMessage = payload.new as {
+        id: number;
+        sender_id: string;
+        receiver_id: string;
+        read_at?: string | null;
+      };
+      const oldMessage = payload.old as { read_at?: string | null };
+
+      // ✅ Handle read status updates
+      if (!oldMessage.read_at && updatedMessage.read_at) {
+        // Update read status in current messages if viewing this conversation
+        if (
+          selectedParticipantId &&
+          (updatedMessage.sender_id === selectedParticipantId ||
+            updatedMessage.receiver_id === selectedParticipantId)
+        ) {
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === updatedMessage.id
+                ? { ...msg, read_at: updatedMessage.read_at }
+                : msg,
+            ),
+          );
+        }
+      }
+    };
+
+    // ✅ SECURITY FIX: Supabase Realtime's postgres_changes `filter` only
+    // supports a single `column=eq.value` condition (no OR expressions), so
+    // "current user is either sender or receiver" can't be expressed in a
+    // single filter. Subscribe with two separate, per-user-scoped channels
+    // instead of one unfiltered channel, so the server itself only ever
+    // sends this user's own messages - never other users' private
+    // conversations.
+    const receivedChannel = supabase
+      .channel(`private_messages_received_${user.id}`)
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
           table: "private_messages",
+          filter: `receiver_id=eq.${user.id}`,
         },
-        (payload) => {
-          const newMessage = payload.new as {
-            sender_id: string;
-            receiver_id: string;
-            content: string;
-            created_at: string;
-            id: number;
-            trip_id?: number | null;
-            read_at?: string | null;
-          };
-
-          // ✅ Only update current conversation if viewing it
-          if (
-            selectedParticipantId &&
-            (newMessage.sender_id === selectedParticipantId ||
-              newMessage.receiver_id === selectedParticipantId)
-          ) {
-            // Add new message to current conversation only if it's not our own optimistic update
-            const isOwnMessage = newMessage.sender_id === user.id;
-            if (!isOwnMessage) {
-              setMessages((prev) => [
-                ...prev,
-                {
-                  ...newMessage,
-                  isOwn: false,
-                },
-              ]);
-            }
-          }
-
-          // ✅ Smart conversation updates - only update specific conversation
-          const partnerId =
-            newMessage.sender_id === user.id
-              ? newMessage.receiver_id
-              : newMessage.sender_id;
-
-          setConversations((prev) => {
-            const updatedConversations = prev.map((conv) => {
-              if (conv.participantId === partnerId) {
-                return {
-                  ...conv,
-                  lastMessage: newMessage.content,
-                  lastMessageTime: getTimeAgo(newMessage.created_at),
-                  // Increment unread count only if it's not our own message
-                  unreadCount:
-                    newMessage.sender_id === user.id
-                      ? conv.unreadCount
-                      : conv.unreadCount + 1,
-                };
-              }
-              return conv;
-            });
-
-            // Sort conversations by latest message
-            return updatedConversations.sort((a, b) => {
-              if (a.participantId === partnerId) return -1;
-              if (b.participantId === partnerId) return 1;
-              return 0;
-            });
-          });
-        },
+        handleInsert,
       )
       .on(
         "postgres_changes",
@@ -344,39 +396,39 @@ export const useMessages = (user: User | null) => {
           event: "UPDATE",
           schema: "public",
           table: "private_messages",
+          filter: `receiver_id=eq.${user.id}`,
         },
-        (payload) => {
-          const updatedMessage = payload.new as {
-            id: number;
-            sender_id: string;
-            receiver_id: string;
-            read_at?: string | null;
-          };
-          const oldMessage = payload.old as { read_at?: string | null };
+        handleUpdate,
+      )
+      .subscribe();
 
-          // ✅ Handle read status updates
-          if (!oldMessage.read_at && updatedMessage.read_at) {
-            // Update read status in current messages if viewing this conversation
-            if (
-              selectedParticipantId &&
-              (updatedMessage.sender_id === selectedParticipantId ||
-                updatedMessage.receiver_id === selectedParticipantId)
-            ) {
-              setMessages((prev) =>
-                prev.map((msg) =>
-                  msg.id === updatedMessage.id
-                    ? { ...msg, read_at: updatedMessage.read_at }
-                    : msg,
-                ),
-              );
-            }
-          }
+    const sentChannel = supabase
+      .channel(`private_messages_sent_${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "private_messages",
+          filter: `sender_id=eq.${user.id}`,
         },
+        handleInsert,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "private_messages",
+          filter: `sender_id=eq.${user.id}`,
+        },
+        handleUpdate,
       )
       .subscribe();
 
     return () => {
-      supabase.removeChannel(messageChannel);
+      supabase.removeChannel(receivedChannel);
+      supabase.removeChannel(sentChannel);
     };
   }, [user?.id, selectedParticipantId]); // eslint-disable-line react-hooks/exhaustive-deps
 

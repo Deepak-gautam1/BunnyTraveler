@@ -286,8 +286,10 @@ export const useParticipantManagement = (tripId: number, user: User | null) => {
       .subscribe();
 
     // ✅ ALSO listen to join request approvals
+    // Topic must stay distinct from useJoinRequestManagement's `join_requests_${tripId}` channel -
+    // supabase-js returns the existing channel object for a duplicate topic, silently dropping this .on() binding.
     const requestSubscription = supabase
-      .channel(`join_requests_${tripId}`)
+      .channel(`join_requests_participant_${tripId}`)
       .on(
         "postgres_changes",
         {

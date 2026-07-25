@@ -279,6 +279,36 @@ const TripChat = ({
     scrollToBottom();
   }, [messages, activities]);
 
+  // ✅ NEW: Fresh, authoritative check performed immediately before each chat
+  // mutation (message insert / reaction RPC). `chatPermissions` above is derived
+  // entirely from props passed in by the parent (isParticipant, tripCreatorId,
+  // userRequest) and can be stale or incorrect — this re-verifies against the
+  // database right before writing. NOTE: this is application-layer defense in
+  // depth only. It is NOT a substitute for Postgres Row Level Security on the
+  // messages/trip_activities/message_reactions tables, which is the real
+  // enforcement boundary and still needs to be verified/added directly in Supabase.
+  const verifyChatAccess = async (): Promise<boolean> => {
+    if (!user) return false;
+
+    // Trust the tripCreatorId prop for the creator check to avoid an extra
+    // round-trip. The authorization-critical case is non-creators, who are
+    // re-verified live below against trip_participants — that table only ever
+    // contains a row once a join request has been approved (see
+    // useJoinRequestManagement.ts), so its presence is authoritative.
+    if (user.id === tripCreatorId) return true;
+
+    const { data, error } = await supabase
+      .from("trip_participants")
+      .select("user_id")
+      .eq("trip_id", tripId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (error) return false;
+
+    return !!data;
+  };
+
   // ✅ UPDATED: sendMessage with permission check
   const sendMessage = async () => {
     if (!newMessage.trim() || !user || sending) return;
@@ -295,6 +325,18 @@ const TripChat = ({
 
     setSending(true);
     try {
+      // ✅ NEW: Fresh, authoritative check immediately before the mutation
+      // itself — see verifyChatAccess for rationale.
+      const isAuthorized = await verifyChatAccess();
+      if (!isAuthorized) {
+        toast({
+          title: "Cannot send message",
+          description: "You do not have permission to send messages in this chat.",
+          variant: "destructive",
+        });
+        return;
+      }
+
       // Send message
       const { error: messageError } = await supabase.from("messages").insert({
         trip_id: tripId,
@@ -350,6 +392,18 @@ const TripChat = ({
     }
 
     try {
+      // ✅ NEW: Fresh, authoritative check immediately before the mutation
+      // itself — see verifyChatAccess for rationale.
+      const isAuthorized = await verifyChatAccess();
+      if (!isAuthorized) {
+        toast({
+          title: "Cannot react to messages",
+          description: "You do not have permission to react to messages in this chat.",
+          variant: "destructive",
+        });
+        return;
+      }
+
       const { error } = await supabase.rpc("toggle_message_reaction", {
         p_message_id: messageId,
         p_user_id: user.id,

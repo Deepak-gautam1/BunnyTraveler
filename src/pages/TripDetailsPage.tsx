@@ -9,6 +9,7 @@ import { useParticipantManagement } from "@/hooks/useParticipantManagement";
 import { useJoinRequestManagement } from "@/hooks/useJoinRequestManagement";
 import { useTripLikes } from "@/hooks/useTripLikes";
 import { usePostTripNotifications } from "@/hooks/usePostTripNotifications";
+import { useTripCache } from "@/contexts/TripCacheContext";
 import { setCookie, getCookie, COOKIE_KEYS } from "@/lib/cookies";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -91,6 +92,7 @@ const TripDetailsPage = () => {
   const [userHasReviewed, setUserHasReviewed] = useState(false);
 
   const { isLiked, toggleLike } = useTripLikes(user);
+  const { clearCache } = useTripCache();
   usePostTripNotifications();
 
   const isCreator = !!(user && trip && user.id === trip.creator_id);
@@ -279,6 +281,8 @@ const TripDetailsPage = () => {
       });
       return;
     }
+    // Invalidate the feed cache so a deleted trip doesn't linger there.
+    clearCache();
     toast({
       title: "Trip deleted!",
       description: "Your trip has been successfully deleted.",
@@ -337,6 +341,8 @@ const TripDetailsPage = () => {
 
   const handleTripUpdated = () => {
     refreshTripData();
+    // Invalidate the feed cache so the edit is reflected when navigating back.
+    clearCache();
     toast({
       title: "Trip updated!",
       description: "Your trip details have been updated successfully.",
@@ -505,33 +511,34 @@ const TripDetailsPage = () => {
         )}
 
         {isCreator && (
-          <>
-            <JoinRequestsList
-              joinRequests={joinRequests}
-              loading={requestsLoading}
-              responseLoading={responseLoading}
-              currentUser={user}
-              tripCreatorId={trip.creator_id}
-              onApproveRequest={(request, message) =>
-                approveRequest(request, message)
-              }
-              onRejectRequest={(request, message) =>
-                rejectRequest(request, message)
-              }
-              className="mb-6"
-            />
-            <ParticipantActions
-              user={user}
-              stats={stats}
-              isParticipant={isParticipant}
-              joinLoading={hookJoinLoading}
-              leaveLoading={leaveLoading}
-              tripStatus={trip.status ?? "planning"}
-              onJoin={joinTrip}
-              onLeave={leaveTrip}
-              className="mb-6"
-            />
-          </>
+          <JoinRequestsList
+            joinRequests={joinRequests}
+            loading={requestsLoading}
+            responseLoading={responseLoading}
+            currentUser={user}
+            tripCreatorId={trip.creator_id}
+            onApproveRequest={(request, message) =>
+              approveRequest(request, message)
+            }
+            onRejectRequest={(request, message) =>
+              rejectRequest(request, message)
+            }
+            className="mb-6"
+          />
+        )}
+
+        {!isCreator && isParticipant && (
+          <ParticipantActions
+            user={user}
+            stats={stats}
+            isParticipant={isParticipant}
+            joinLoading={hookJoinLoading}
+            leaveLoading={leaveLoading}
+            tripStatus={trip.status ?? "planning"}
+            onJoin={joinTrip}
+            onLeave={leaveTrip}
+            className="mb-6"
+          />
         )}
 
         <ParticipantsList

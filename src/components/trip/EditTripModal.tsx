@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Calendar, MapPin, Users, Loader2 } from "lucide-react";
 
@@ -44,6 +45,7 @@ const EditTripModal = ({
   });
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   // Reset form when trip changes
   useEffect(() => {
@@ -121,6 +123,15 @@ const EditTripModal = ({
 
     if (!validateForm()) return;
 
+    if (!user) {
+      toast({
+        title: "Authentication required",
+        description: "Please sign in to update this trip",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setLoading(true);
     try {
       const { error } = await supabase
@@ -134,7 +145,8 @@ const EditTripModal = ({
           max_group_size: formData.max_group_size,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", trip.id);
+        .eq("id", trip.id)
+        .eq("creator_id", user.id);
 
       if (error) throw error;
 

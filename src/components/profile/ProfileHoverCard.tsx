@@ -10,6 +10,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { MapPin, Calendar, User, ExternalLink, Loader2 } from "lucide-react";
 import { formatDistanceToNow, isValid, parseISO } from "date-fns";
+import { isSafeHttpUrl } from "@/lib/utils";
 
 import type { DbProfile } from "@/types/database";
 
@@ -275,7 +276,7 @@ const ProfileHoverCard = ({
             </div>
 
             {/* Website section */}
-            {profile.website && (
+            {profile.website && isSafeHttpUrl(profile.website) && (
               <div className="text-sm">
                 <a
                   href={profile.website}

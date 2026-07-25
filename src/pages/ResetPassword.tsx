@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { supabase, passwordRecoveryEventSeen } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
-import { Lock, Eye, EyeOff, CheckCircle2, XCircle } from "lucide-react";
+import { Lock, Eye, EyeOff, CheckCircle2, XCircle, ShieldAlert } from "lucide-react";
 
 const ResetPassword = () => {
   const [password, setPassword] = useState("");
@@ -19,7 +20,39 @@ const ResetPassword = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
+  const [recoveryStatus, setRecoveryStatus] = useState<"checking" | "valid" | "invalid">(
+    passwordRecoveryEventSeen ? "valid" : "checking"
+  );
+
   const { toast } = useToast();
+
+  // Live fallback for the rare case PASSWORD_RECOVERY fires exactly during the
+  // mount transition, after client.ts's module-scope listener already ran but
+  // before passwordRecoveryEventSeen was read above.
+  useEffect(() => {
+    if (recoveryStatus !== "checking") return;
+
+    let cancelled = false;
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (cancelled) return;
+      if (event === "PASSWORD_RECOVERY") {
+        setRecoveryStatus("valid");
+      }
+    });
+
+    const timeoutId = window.setTimeout(() => {
+      if (!cancelled) {
+        setRecoveryStatus((prev) => (prev === "checking" ? "invalid" : prev));
+      }
+    }, 3000);
+
+    return () => {
+      cancelled = true;
+      subscription.unsubscribe();
+      window.clearTimeout(timeoutId);
+    };
+  }, [recoveryStatus]);
 
   // Real-time validation states
   const isLengthValid = password.length >= 8;
@@ -27,6 +60,8 @@ const ResetPassword = () => {
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (recoveryStatus !== "valid") return;
 
     if (!isLengthValid) {
       toast({
@@ -86,6 +121,26 @@ const ResetPassword = () => {
         </CardHeader>
 
         <CardContent>
+          {recoveryStatus === "invalid" ? (
+            <div className="space-y-4 text-center">
+              <div className="mx-auto w-10 h-10 text-red-500 flex items-center justify-center">
+                <ShieldAlert className="w-8 h-8" />
+              </div>
+              <p className="text-sm text-gray-600">
+                This reset link is invalid or has expired. Please request a new
+                password reset email.
+              </p>
+              <Link to="/auth">
+                <Button className="w-full bg-orange-600 hover:bg-orange-700 text-white">
+                  Back to Sign In
+                </Button>
+              </Link>
+            </div>
+          ) : recoveryStatus === "checking" ? (
+            <p className="text-sm text-gray-500 text-center py-4">
+              Verifying reset link...
+            </p>
+          ) : (
           <form onSubmit={handleReset} className="space-y-6">
             {/* New Password Field */}
             <div className="space-y-2">
@@ -179,6 +234,7 @@ const ResetPassword = () => {
               {loading ? "Updating..." : "Reset Password"}
             </Button>
           </form>
+          )}
         </CardContent>
       </Card>
     </div>

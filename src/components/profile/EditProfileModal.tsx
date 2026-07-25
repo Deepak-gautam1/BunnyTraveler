@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { isSafeHttpUrl } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Loader2,
@@ -130,21 +131,13 @@ const EditProfileModal = ({
       errors.push("Bio must be 500 characters or less");
     }
 
-    if (formData.website && !isValidUrl(formData.website)) {
+    if (formData.website && !isSafeHttpUrl(formData.website)) {
       errors.push("Please enter a valid website URL");
     }
 
     return errors;
   };
 
-  const isValidUrl = (string: string) => {
-    try {
-      new URL(string);
-      return true;
-    } catch {
-      return false;
-    }
-  };
   const handleSave = async () => {
     const validationErrors = validateForm();
     if (validationErrors.length > 0) {

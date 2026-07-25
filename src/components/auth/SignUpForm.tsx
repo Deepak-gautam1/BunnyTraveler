@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { isSafeHttpUrl } from "@/lib/utils";
 import { Link as RouterLink } from "react-router-dom";
 import {
   Loader2,
@@ -77,7 +78,7 @@ const SignUpForm = ({ onBackToLanding }: SignUpFormProps) => {
     if (!formData.tagline.trim()) errors.push("Tagline is required");
     if (formData.tagline.length > 50)
       errors.push("Tagline must be 50 characters or less");
-    if (formData.website && !isValidUrl(formData.website))
+    if (formData.website && !isSafeHttpUrl(formData.website))
       errors.push("Please enter a valid website URL");
 
     if (!formData.email.trim()) errors.push("Email is required");
@@ -86,15 +87,6 @@ const SignUpForm = ({ onBackToLanding }: SignUpFormProps) => {
       errors.push("Password must be at least 8 characters");
 
     return errors;
-  };
-
-  const isValidUrl = (string: string) => {
-    try {
-      new URL(string);
-      return true;
-    } catch {
-      return false;
-    }
   };
 
   // ============= SIGN IN =============

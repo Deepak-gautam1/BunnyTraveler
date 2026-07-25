@@ -255,11 +255,16 @@ const DiscoverPage = ({ user }: DiscoverPageProps) => {
     }
 
     // 3. GROUP SIZE & DATES
-    result = result.filter(
-      (trip) =>
-        trip.max_participants >= filters.groupSize[0] &&
-        trip.max_participants <= filters.groupSize[1],
-    );
+    if (filters.groupSize[0] > 1 || filters.groupSize[1] < 20) {
+      result = result.filter((trip) => {
+        if (!trip.max_participants) return filters.groupSize[0] === 1;
+        return (
+          trip.max_participants >= filters.groupSize[0] &&
+          (filters.groupSize[1] >= 20 ||
+            trip.max_participants <= filters.groupSize[1])
+        );
+      });
+    }
 
     if (filters.startDate) {
       result = result.filter(

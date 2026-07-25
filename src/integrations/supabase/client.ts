@@ -24,3 +24,11 @@ export const supabase = createClient<Database>(
     },
   }
 );
+
+// Registered synchronously at module scope so it cannot miss an early
+// PASSWORD_RECOVERY event fired during Supabase's own async initialization
+// (which can happen before any component has mounted/subscribed).
+export let passwordRecoveryEventSeen = false;
+supabase.auth.onAuthStateChange((event) => {
+  if (event === "PASSWORD_RECOVERY") passwordRecoveryEventSeen = true;
+});

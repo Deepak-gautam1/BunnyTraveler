@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 interface ConsentModalProps {
   userId: string;
@@ -12,10 +13,11 @@ interface ConsentModalProps {
 const ConsentModal = ({ userId, onConsentGiven }: ConsentModalProps) => {
   const [checked, setChecked] = useState(false);
   const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
 
   async function handleAccept() {
     setLoading(true);
-    await supabase
+    const { error } = await supabase
       .from("profiles")
       .update({
         terms_accepted_at: new Date().toISOString(),
@@ -23,6 +25,16 @@ const ConsentModal = ({ userId, onConsentGiven }: ConsentModalProps) => {
       })
       .eq("id", userId);
     setLoading(false);
+
+    if (error) {
+      toast({
+        title: "Something went wrong",
+        description: "We could not save your consent. Please try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     onConsentGiven();
   }
 

@@ -142,3 +142,6 @@ supabase/migrations/
 supabase/.temp/
 supabase/config.toml
 src/integrations/supabase/types.ts
+
+#documentation
+.safarsquad_documentation

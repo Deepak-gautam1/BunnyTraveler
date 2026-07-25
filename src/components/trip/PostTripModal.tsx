@@ -322,7 +322,8 @@ const PostTripModal = ({
         const { error } = await supabase
           .from("trips")
           .update(updateData)
-          .eq("id", tripData.id);
+          .eq("id", tripData.id)
+          .eq("creator_id", user.id);
 
         if (error) throw error;
 

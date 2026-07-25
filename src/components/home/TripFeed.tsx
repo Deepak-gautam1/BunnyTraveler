@@ -1,5 +1,5 @@
 // src/components/home/TripFeed.tsx
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { User as UserType } from "@supabase/supabase-js";
@@ -108,6 +108,11 @@ const TripFeed = ({ user }: TripFeedProps) => {
     actionType: "join" as "join" | "create" | "chat",
   });
 
+  // ✅ Request-sequencing guard: lets a stale in-flight fetch detect that a
+  // newer fetch has superseded it, so it can discard its results instead of
+  // overwriting fresher state/cache written by that newer request.
+  const latestFetchIdRef = useRef(0);
+
   const TRIPS_PER_PAGE = 5;
   const INITIAL_TRIPS_COUNT = 5;
 
@@ -179,6 +184,10 @@ const TripFeed = ({ user }: TripFeedProps) => {
   // ✅ UPDATED fetchTrips WITH CACHING
   const fetchTrips = useCallback(
     async (page: number, append: boolean = false) => {
+      // Bump the request id so any in-flight fetch that resolves after this
+      // one knows it has been superseded and can discard its results.
+      const requestId = ++latestFetchIdRef.current;
+
       // Check if we can use cache (only for first page, no filters)
       if (page === 0 && !append && !hasActiveFilters() && isCacheValid()) {
         const cachedData = getCachedTrips();
@@ -208,6 +217,9 @@ const TripFeed = ({ user }: TripFeedProps) => {
             .from("trips")
             .select("*", { count: "exact", head: true })
             .eq("status", "active");
+
+          // A newer fetch has already started — abandon this stale one.
+          if (requestId !== latestFetchIdRef.current) return;
 
           setTotalTrips(count || 0);
         }
@@ -265,6 +277,10 @@ const TripFeed = ({ user }: TripFeedProps) => {
 
         const { data, error } = await dataQuery;
 
+        // A newer fetch has already started — abandon this stale one before
+        // touching state, whether it resolved with an error or with data.
+        if (requestId !== latestFetchIdRef.current) return;
+
         if (error) {
           toast({
             title: "Error loading trips",
@@ -293,6 +309,10 @@ const TripFeed = ({ user }: TripFeedProps) => {
                 .select("*", { count: "exact", head: true })
                 .eq("status", "active");
 
+              // A newer fetch has already started — don't let this stale
+              // request re-stamp stale data into the cache as fresh.
+              if (requestId !== latestFetchIdRef.current) return;
+
               setCachedTrips({
                 trips: newTrips as unknown as CachedTrip[],
                 totalTrips: totalCount.count || newTrips.length,
@@ -308,8 +328,13 @@ const TripFeed = ({ user }: TripFeedProps) => {
       } catch {
         // silently fail — toast already shown on query error
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        // Only the latest request gets to clear the loading indicators —
+        // otherwise a slow, superseded request's finally block could stomp
+        // on a newer request's in-progress loading state.
+        if (requestId === latestFetchIdRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
     [

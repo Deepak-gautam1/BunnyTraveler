@@ -157,11 +157,20 @@ export const useJoinRequestManagement = (
         // ✅ Get trip's referral code for validation
         const { data: tripData, error: tripError } = await supabase
           .from("trips")
-          .select("referral_code")
+          .select("referral_code, creator_id")
           .eq("id", request.trip_id)
           .single();
 
         if (tripError) throw tripError;
+
+        if (tripData?.creator_id !== user.id) {
+          toast({
+            title: "Permission denied",
+            description: "Only the trip creator can approve join requests",
+            variant: "destructive",
+          });
+          return false;
+        }
 
         const requestReferralCode = requestData?.referral_code;
         const tripReferralCode = tripData?.referral_code;
@@ -245,6 +254,23 @@ export const useJoinRequestManagement = (
 
         if (request.status !== "pending") {
           throw new Error("Request has already been processed");
+        }
+
+        const { data: tripData, error: tripError } = await supabase
+          .from("trips")
+          .select("creator_id")
+          .eq("id", request.trip_id)
+          .single();
+
+        if (tripError) throw tripError;
+
+        if (tripData?.creator_id !== user.id) {
+          toast({
+            title: "Permission denied",
+            description: "Only the trip creator can reject join requests",
+            variant: "destructive",
+          });
+          return false;
         }
 
         const { error } = await supabase

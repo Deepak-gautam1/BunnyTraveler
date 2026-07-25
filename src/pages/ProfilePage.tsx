@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import EditProfileModal from "@/components/profile/EditProfileModal";
+import { isSafeHttpUrl } from "@/lib/utils";
 import {
   ArrowLeft,
   MapPin,
@@ -302,14 +303,18 @@ const ProfilePage = ({ currentUser }: ProfilePageProps) => {
                 {profile.website && (
                   <div className="flex items-center">
                     <Globe className="w-4 h-4 mr-2 text-muted-foreground" />
-                    <a
-                      href={profile.website}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 hover:underline"
-                    >
-                      {profile.website}
-                    </a>
+                    {isSafeHttpUrl(profile.website) ? (
+                      <a
+                        href={profile.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 hover:underline"
+                      >
+                        {profile.website}
+                      </a>
+                    ) : (
+                      <span>{profile.website}</span>
+                    )}
                   </div>
                 )}
               </div>

@@ -34,6 +34,7 @@ const SettingsPage = ({ user }: SettingsPageProps) => {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const [notifications, setNotifications] = useState<NotificationPreferences>({
     email_notifications: true,
@@ -177,6 +178,43 @@ const SettingsPage = ({ user }: SettingsPageProps) => {
     setPrivacy((prev) => ({ ...prev, [key]: value }));
   };
 
+  const handleChangePassword = async () => {
+    // Defensive guard — an authenticated user should always have an email,
+    // but avoid calling the API without one just in case.
+    if (!user?.email) {
+      toast({
+        title: "Error",
+        description: "We couldn't find an email address on your account",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setChangingPassword(true);
+
+      const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
+        redirectTo: `${window.location.origin}/reset`,
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Check your email",
+        description: "We sent a password reset link to your email.",
+      });
+    } catch (e: unknown) {
+      toast({
+        title: "Error",
+        description:
+          e instanceof Error ? e.message : "Failed to send password reset email",
+        variant: "destructive",
+      });
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
   if (!user) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -234,7 +272,13 @@ const SettingsPage = ({ user }: SettingsPageProps) => {
                   Update your account password for security
                 </p>
               </div>
-              <Button variant="outline">Change Password</Button>
+              <Button
+                variant="outline"
+                onClick={handleChangePassword}
+                disabled={changingPassword}
+              >
+                {changingPassword ? "Sending..." : "Change Password"}
+              </Button>
             </div>
           </CardContent>
         </Card>
@@ -446,10 +490,15 @@ const SettingsPage = ({ user }: SettingsPageProps) => {
                   Get a copy of your profile, trips, and messages
                 </p>
               </div>
-              <Button variant="outline">
-                <Download className="w-4 h-4 mr-2" />
-                Download
-              </Button>
+              <div className="flex items-center">
+                <Button variant="outline" disabled>
+                  <Download className="w-4 h-4 mr-2" />
+                  Download
+                </Button>
+                <span className="text-xs text-muted-foreground ml-2">
+                  Coming soon
+                </span>
+              </div>
             </div>
 
             <Separator />
@@ -461,13 +510,19 @@ const SettingsPage = ({ user }: SettingsPageProps) => {
                   Permanently delete your account and all associated data
                 </p>
               </div>
-              <Button
-                variant="destructive"
-                className="bg-red-600 hover:bg-red-700"
-              >
-                <Trash2 className="w-4 h-4 mr-2" />
-                Delete Account
-              </Button>
+              <div className="flex items-center">
+                <Button
+                  variant="destructive"
+                  className="bg-red-600 hover:bg-red-700"
+                  disabled
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Delete Account
+                </Button>
+                <span className="text-xs text-muted-foreground ml-2">
+                  Coming soon
+                </span>
+              </div>
             </div>
           </CardContent>
         </Card>
