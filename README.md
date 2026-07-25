@@ -289,6 +289,15 @@ src/tests/MyTripsPage.test.tsx       12 tests
 
 ---
 
+## Known Limitations & Roadmap
+
+- **Account management is partial.** "Download Your Data" and "Delete Account" (Settings page) are not implemented yet — they're explicitly disabled with a "Coming soon" label rather than left as dead buttons, since both need careful design (data export format, cascading deletes) before shipping.
+- **Client-side checks are defense-in-depth, not the security boundary.** Sensitive mutations (trip edits, join-request approval, group chat) re-verify permissions at the point of the mutation, not just in the UI — but the actual enforcement boundary is Postgres Row Level Security on `trips`, `trip_participants`, `trip_join_requests`, and `messages`, verified directly in Supabase.
+- **The AI backend is a separate service** (`safarsquad-ai/`, FastAPI + FastMCP) not included in this repo — see its own README for setup and architecture notes.
+- **Test coverage is unit/hook-level** (75 tests across hooks and page logic), not end-to-end/browser tests.
+
+---
+
 ## Deployment
 
 Deployed on [Vercel](https://vercel.com). Push to main triggers an automatic deploy.
