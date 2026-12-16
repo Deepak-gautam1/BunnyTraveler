@@ -50,7 +50,7 @@ that helps you discover trips, check weather, and plan smarter — all in natura
 | 📩 **Join Requests**       | Send, approve, or reject join requests with optional messages                          |
 | 💬 **Real-time Chat**      | Group chat per trip + private DMs between travellers                                   |
 | 🗺️ **Interactive Map**     | Leaflet map with clustered markers, trip popups, and radius search                     |
-| 🤖 **AI Travel Assistant** | Agentic chatbot (Llama-3.3-70B) with tool-calling, live weather, and smart trip search |
+| 🤖 **AI Travel Assistant** | Agentic chatbot (GPT-OSS 120B on Groq) with tool-calling, live weather, and smart trip search |
 | 🌤️ **Live Weather**        | Real-time forecasts via FastMCP weather server, triggered directly in chat             |
 | 🔎 **Semantic Search**     | Hybrid pgvector + PostGIS engine finds trips by meaning and location simultaneously    |
 | 🏘️ **Communities**         | Join travel communities with member management                                         |
@@ -78,7 +78,7 @@ User message
 │            2-Pass Groq Streaming Pipeline   │
 │                                             │
 │  Pass 1 — Tool Resolution                   │
-│  Llama-3.3-70B decides which tools to call  │
+│  GPT-OSS 120B decides which tools to call   │
 │  (weather, trip search, page context)       │
 │                   │                         │
 │                   ▼                         │
@@ -110,7 +110,7 @@ User message
 ### Architecture Details
 
 **2-Pass Pipeline** — The first pass sends the user message + available tool schemas to
-Llama-3.3-70B, which returns structured tool calls. Those tools execute in parallel.
+GPT-OSS 120B, which returns structured tool calls. Those tools execute in parallel.
 The second pass sends tool results back to the model, which streams the final response.
 This separation keeps tool execution clean and response generation unblocked.
 
@@ -127,7 +127,7 @@ and injects it into the second pass.
 Both run in a single Supabase RPC call for low-latency results.
 
 **Automated Embedding Pipeline** — When a trip is created or updated, a
-**Supabase Database Webhook** fires automatically, triggering a direct POST request to the FastAPI /embed-trip endpoint. The Python backend generates a SentenceTransformer vector embedding and writes it back to the trips table. Zero manual indexing required.
+**Supabase Database Webhook** fires automatically, triggering a direct POST request to the FastAPI /embed-trip endpoint. The Python backend generates a MiniLM vector embedding and writes it back to the trips table. Zero manual indexing required.
 
 **Page-Context Injection** — The frontend serializes the current page's relevant state
 (active trip details) and appends it to the system prompt. The model resolves ambiguous references like "this trip" or "here" naturally without follow-up questions.
@@ -148,7 +148,7 @@ Chrome, Edge, and Android browsers.
 | Frontend   | React 18 + TypeScript + Vite                      |
 | Styling    | Tailwind CSS + Radix UI + shadcn/ui               |
 | Backend    | Supabase (PostgreSQL + Realtime + Auth + Storage) |
-| AI Model   | Groq API — Llama-3.3-70B (streaming)              |
+| AI Model   | Groq API — GPT-OSS 120B (streaming)               |
 | AI Server  | FastAPI + FastMCP (Model Context Protocol server) |
 | Vector DB  | pgvector (semantic search on trip embeddings)     |
 | Geo Search | PostGIS (geographic radius filtering)             |
@@ -156,7 +156,7 @@ Chrome, Edge, and Android browsers.
 | Maps       | Leaflet + React Leaflet + MarkerCluster           |
 | Animation  | Framer Motion                                     |
 | Testing    | Vitest + React Testing Library                    |
-| Deployment | Vercel (Frontend) + Railway (AI FastAPI Backend)  |
+| Deployment | Vercel (Frontend) + Render (AI FastAPI Backend)   |
 
 ## Getting Started
 
@@ -244,7 +244,7 @@ safarsquad-ai/ (Backend)
 ├── weather_mcp_client.py  # Async MCP client (spawns server via stdio)
 ├── weather_mcp_server.py  # FastMCP server (weather API implementation)
 ├── embed_trips.py         # Batch embed script
-└── railway.json           # Railway deployment config
+└── render.yaml            # Render deployment config
 ```
 
 ---
@@ -314,7 +314,7 @@ VITE_SUPABASE_ANON_KEY
 VITE_CHATBOT_API
 ```
 
-The FastAPI + FastMCP server is deployed via Docker/Nixpacks on **Railway**. Set GROQ_API_KEY, SUPABASE_URL, and SUPABASE_SERVICE_KEY in the Railway environment variables.
+The FastAPI + FastMCP server is deployed on **Render** (settings in its `render.yaml`). Set GROQ_API_KEY, SUPABASE_URL, and SUPABASE_SERVICE_KEY in the Render environment variables.
 
 ### Supabase Setup
 
@@ -324,7 +324,7 @@ The FastAPI + FastMCP server is deployed via Docker/Nixpacks on **Railway**. Set
 4.  Enable **Row Level Security** on all tables
 5.  Enable the **pgvector** and **postgis** extensions in Database → Extensions
 6.  Run the database migrations from supabase/migrations/
-7.  Add a **Database Webhook** on the trips table (INSERT) pointing to your Railway Backend [https://your-railway-app.up.railway.app/embed-trip](https://your-railway-app.up.railway.app/embed-trip)
+7.  Add a **Database Webhook** on the trips table (INSERT) pointing to `https://<your-render-app>.onrender.com/embed-trip`, with an `x-webhook-secret` header that matches `EMBED_WEBHOOK_SECRET`
 
 ---
 

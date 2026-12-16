@@ -63,6 +63,9 @@ interface SSEEvent {
 // ─── Constants ────────────────────────────────────────────────────────────────
 const CHATBOT_API = import.meta.env.VITE_CHATBOT_API || "http://localhost:8000";
 const SESSION_ID = crypto.randomUUID();
+// The backend sleeps when idle and can take about a minute to wake up. After
+// this long without a response, tell the user why they are waiting.
+const SLOW_RESPONSE_MS = 5000;
 
 const getTime = () =>
   new Date().toLocaleTimeString("en-IN", {
@@ -85,15 +88,22 @@ const QUICK_SUGGESTIONS = [
 ];
 
 // ─── Typing Indicator ─────────────────────────────────────────────────────────
-const TypingIndicator = () => (
-  <div className="flex items-center gap-1 px-3 py-2">
-    {[0, 1, 2].map((i) => (
-      <span
-        key={i}
-        className="w-2 h-2 rounded-full bg-orange-400 animate-bounce"
-        style={{ animationDelay: `${i * 0.15}s` }}
-      />
-    ))}
+const TypingIndicator = ({ isWaking }: { isWaking: boolean }) => (
+  <div role="status">
+    <div className="flex items-center gap-1 px-3 py-2">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className="w-2 h-2 rounded-full bg-orange-400 animate-bounce"
+          style={{ animationDelay: `${i * 0.15}s` }}
+        />
+      ))}
+    </div>
+    {isWaking && (
+      <p className="px-3 pb-1 text-[13px] text-gray-500">
+        Waking up the assistant. This can take about a minute.
+      </p>
+    )}
   </div>
 );
 
@@ -259,6 +269,7 @@ export default function ChatWidget() {
   const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isWaking, setIsWaking] = useState(false);
 
   // Tooltip — shown once until dismissed, desktop only (handled via CSS md:hidden)
   const [showTooltip, setShowTooltip] = useState(
@@ -284,9 +295,15 @@ export default function ChatWidget() {
     setInput(transcript);
   });
 
+  // Wake the backend as soon as the site loads, so it is usually ready by the
+  // time the user asks something. Best effort: errors are ignored.
+  useEffect(() => {
+    fetch(`${CHATBOT_API}/health`).catch(() => {});
+  }, []);
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isLoading]);
+  }, [messages, isLoading, isWaking]);
 
   useEffect(() => {
     if (isChatOpen) setTimeout(() => inputRef.current?.focus(), 100);
@@ -326,6 +343,7 @@ export default function ChatWidget() {
     setMessages((prev) => [...prev, userMsg, botPlaceholder]);
     setInput("");
     setIsLoading(true);
+    const slowTimer = setTimeout(() => setIsWaking(true), SLOW_RESPONSE_MS);
 
     try {
       const payload: Record<string, unknown> = {
@@ -351,6 +369,9 @@ export default function ChatWidget() {
         },
         body: JSON.stringify(payload),
       });
+
+      clearTimeout(slowTimer);
+      setIsWaking(false);
 
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
 
@@ -470,6 +491,8 @@ export default function ChatWidget() {
         return updated;
       });
     } finally {
+      clearTimeout(slowTimer);
+      setIsWaking(false);
       setIsLoading(false);
     }
   };
@@ -641,7 +664,7 @@ export default function ChatWidget() {
                     >
                       {isBot ? (
                         msg.content === "" && msg.streaming ? (
-                          <TypingIndicator />
+                          <TypingIndicator isWaking={isWaking} />
                         ) : (
                           <>
                             <ReactMarkdown
