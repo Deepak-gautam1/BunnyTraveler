@@ -19,6 +19,7 @@ export type Bookmark = DbTripBookmark & {
     | "travel_style"
     | "max_participants"
     | "current_participants"
+    | "interested_count"
   > & {
     profiles: Pick<ProfileSnippet, "full_name" | "avatar_url"> | null;
   };
@@ -61,6 +62,7 @@ export const useBookmarks = (user: User | null) => {
             travel_style,
             max_participants,
             current_participants,
+            interested_count,
             profiles:creator_id (
               full_name,
               avatar_url

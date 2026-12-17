@@ -43,6 +43,7 @@ type Trip = {
   created_at: string;
   max_participants: number;
   current_participants: number;
+  interested_count: number | null;
   budget_per_person: number | null;
   travel_style: string[] | null;
   status: string;
@@ -107,7 +108,7 @@ const TripCardWrapper = ({
         creator={tripCreator}
         vibe={trip.travel_style || ["Adventure"]}
         groupSize={tripGroupSize}
-        interestedCount={trip.current_participants || 0}
+        interestedCount={trip.interested_count || 0}
         status={(trip.status ?? "planning") as TripStatus}
         price={tripPrice}
         isFemaleOnly={false}

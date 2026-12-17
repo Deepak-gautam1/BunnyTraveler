@@ -197,7 +197,7 @@ const SavedTripsPage = ({ user }: SavedTripsPageProps) => {
                     }}
                     vibe={trip.travel_style ?? ["Adventure"]}
                     groupSize={{ current: trip.current_participants ?? 0, max: trip.max_participants ?? 0 }}
-                    interestedCount={trip.current_participants ?? 0}
+                    interestedCount={trip.interested_count ?? 0}
                     status="planning"
                     isFemaleOnly={false}
                     isInstantJoin={true}
