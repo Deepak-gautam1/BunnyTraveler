@@ -523,7 +523,7 @@ const TripFeed = ({ user }: TripFeedProps) => {
             <p className="text-sm text-white/90">
               {user
                 ? "Connect with fellow travelers and explore incredible destinations together!"
-                : "Join thousands of travelers already exploring together. Sign in when ready to join the fun!"}
+                : "Find a group trip and people to travel with. Sign in when ready to join the fun!"}
             </p>
             {!user && (
               <Button
