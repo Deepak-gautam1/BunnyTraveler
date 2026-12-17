@@ -26,7 +26,6 @@ import {
   IndianRupee,
   Eye,
   MessageSquare,
-  Star,
   Clock,
   TrendingUp,
 } from "lucide-react";
@@ -168,11 +167,6 @@ const EnhancedMapPopup = ({
                 </span>
               </div>
             )}
-
-            <div className="flex items-center gap-1">
-              <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-              <span className="text-sm">4.8 (24 reviews)</span>
-            </div>
           </div>
         </div>
 

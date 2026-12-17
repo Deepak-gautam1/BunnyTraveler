@@ -19,9 +19,6 @@ import {
   Chrome,
   Mail,
   Eye,
-  MapPin,
-  Users,
-  MessageCircle,
   Shield,
   Clock,
   Sparkles,
@@ -215,266 +212,7 @@ const EnhancedButton = ({
 };
 
 /* -------------------------------------------------------------------------- */
-/*          3. Location-aware helpers (shared by multiple sub-UIs)            */
-/* -------------------------------------------------------------------------- */
-const destinationMap: Record<string, string[]> = {
-  Maharashtra: ["Lonavala", "Aurangabad", "Mahabaleshwar"],
-  Karnataka: ["Coorg", "Hampi", "Chikmagalur"],
-  Kerala: ["Munnar", "Alleppey", "Wayanad"],
-  Rajasthan: ["Jaipur", "Udaipur", "Jaisalmer"],
-  "Himachal Pradesh": ["Manali", "Shimla", "Kasol"],
-  Uttarakhand: ["Rishikesh", "Nainital", "Mussoorie"],
-  "Tamil Nadu": ["Ooty", "Kodaikanal", "Pondicherry"],
-  Delhi: ["Agra", "Jaipur", "Rishikesh"],
-  France: ["French Alps", "Provence", "Loire Valley"],
-  "United States": ["Yellowstone", "Grand Canyon", "Yosemite"],
-  "United Kingdom": ["Scottish Highlands", "Lake District", "Cornwall"],
-  default: ["Goa", "Manali", "Kerala", "Ladakh", "Rishikesh", "Hampi"],
-};
-
-const getDestinationsByLocation = (state?: string, country?: string) =>
-  destinationMap[state || country || "default"] || destinationMap.default;
-
-/* -------------------------------------------------------------------------- */
-/* 4. Location-aware COMMUNITY ACTIVITY feed (receives location via props)    */
-/* -------------------------------------------------------------------------- */
-interface ActivityItem {
-  id: number;
-  message: string;
-  time: string;
-}
-
-const LocationAwareLiveActivity = ({
-  city,
-  state,
-  loading,
-}: {
-  city: string | null;
-  state: string | null;
-  loading: boolean;
-}) => {
-  const [activities, setActivities] = useState<ActivityItem[]>([]);
-  const [visible, setVisible] = useState(true);
-  const isNarrow = typeof window !== "undefined" && window.innerWidth < 640;
-
-  const buildActivity = (): ActivityItem => {
-    const near = state
-      ? getDestinationsByLocation(state)
-      : destinationMap.default;
-
-    const base = [
-      `Someone joined a group trip to ${near[0]}`,
-      `A traveler is exploring ${near[1]} this week`,
-      `New adventure group formed for ${near[2]}`,
-      `Solo traveler found companions for ${near[0]} expedition`,
-    ];
-    const time = ["just now", "2 min ago", "5 min ago"][
-      Math.floor(Math.random() * 3)
-    ];
-    return {
-      id: Date.now() + Math.random(),
-      message: base[Math.floor(Math.random() * base.length)],
-      time,
-    };
-  };
-
-  useEffect(() => {
-    if (loading) return;
-    setActivities([buildActivity(), buildActivity(), buildActivity()]);
-    const id = setInterval(() => {
-      setActivities((prev) => [buildActivity(), ...prev.slice(0, 4)]);
-    }, 15_000);
-    return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, state]);
-
-  if (!visible || isNarrow) return null;
-
-  return (
-    <motion.div
-      className="fixed bottom-4 left-4 z-30 max-w-sm"
-      initial={{ opacity: 0, x: -100 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ delay: 3, duration: 0.8 }}
-    >
-      <div className="mb-2 flex items-center justify-between">
-        <motion.div
-          className="text-white/70 text-xs flex items-center gap-1.5 font-medium"
-          animate={{ opacity: [0.7, 1, 0.7] }}
-          transition={{ duration: 3, repeat: Infinity }}
-        >
-          <motion.div
-            className="w-2 h-2 bg-green-400 rounded-full"
-            animate={{ scale: [1, 1.3, 1], opacity: [1, 0.7, 1] }}
-            transition={{ duration: 2, repeat: Infinity }}
-          />
-          {city ? `${city} Activity` : "Community Activity"}
-        </motion.div>
-        <button
-          onClick={() => setVisible(false)}
-          className="text-white/40 hover:text-white/80 text-xs"
-        >
-          ✕
-        </button>
-      </div>
-
-      <AnimatePresence>
-        {activities.slice(0, 3).map((a, idx) => (
-          <motion.div
-            key={a.id}
-            initial={{ opacity: 0, x: -50, scale: 0.9 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0, x: -50, scale: 0.9 }}
-            transition={{
-              delay: idx * 0.1,
-              type: "spring",
-              stiffness: 300,
-              damping: 25,
-            }}
-            className="bg-white/10 backdrop-blur-md rounded-lg p-3 mb-2 border border-white/20 shadow-lg"
-          >
-            <p className="text-white text-sm leading-relaxed">{a.message}</p>
-            <span className="block text-right text-white/50 text-xs mt-1">
-              {a.time}
-            </span>
-          </motion.div>
-        ))}
-      </AnimatePresence>
-
-      <motion.p
-        className="mt-2 text-white/40 text-xs text-center"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 4 }}
-      >
-        {city ? `Near ${city}` : "Anonymous community activity"}
-      </motion.p>
-    </motion.div>
-  );
-};
-
-/* -------------------------------------------------------------------------- */
-/*                  5. Location-aware LIVE STATS COUNTER                      */
-/* -------------------------------------------------------------------------- */
-const LocationAwareLiveStatsCounter = ({
-  icon,
-  label,
-  target,
-  suffix = "",
-}: {
-  icon: ReactNode;
-  label: string;
-  target: number;
-  suffix?: string;
-}) => {
-  const [count, setCount] = useState(0);
-  const [anim, setAnim] = useState(false);
-
-  useEffect(() => {
-    setAnim(true);
-    const steps = 60;
-    const stepVal = target / steps;
-    const id = setInterval(() => {
-      setCount((c) => {
-        const next = c + stepVal;
-        return next >= target ? target : next;
-      });
-    }, 2_000 / steps);
-    setTimeout(() => setAnim(false), 2_000);
-    return () => clearInterval(id);
-  }, [target]);
-
-  return (
-    <motion.div
-      className="flex items-center gap-1.5"
-      whileHover={{ scale: 1.05, color: "#fff" }}
-      transition={{ type: "spring", stiffness: 400, damping: 17 }}
-    >
-      <motion.div
-        animate={{
-          rotate: anim ? [0, 5, -5, 0] : 0,
-          scale: anim ? [1, 1.1, 1] : 1,
-        }}
-        transition={{ duration: 0.6, repeat: anim ? 3 : 0 }}
-      >
-        {icon}
-      </motion.div>
-      <span>
-        <motion.span
-          className="font-semibold"
-          animate={{
-            color: anim ? ["#fff", "#f97316", "#fff"] : "#fff",
-          }}
-          transition={{ duration: 2, repeat: anim ? 1 : 0 }}
-        >
-          {Math.floor(count).toLocaleString()}
-        </motion.span>
-        {suffix} {label}
-      </span>
-    </motion.div>
-  );
-};
-
-/* -------------------------------------------------------------------------- */
-/*                       6. Success toast notifications                       */
-/* -------------------------------------------------------------------------- */
-const PrivacySafeFloatingNotifications = () => {
-  const [list, setList] = useState<{ id: number; msg: string }[]>([]);
-  const messages = [
-    "🎉 Amazing! 50+ adventures planned today",
-    "✈️ Community growing! 200+ explorers connected",
-    "🌟 New destinations trending this week",
-    "🤝 Travel groups forming across India",
-    "🏔️ Adventure seekers discovering hidden gems",
-  ];
-
-  const push = () =>
-    setList((prev) => [
-      {
-        id: Date.now(),
-        msg: messages[Math.floor(Math.random() * messages.length)],
-      },
-      ...prev.slice(0, 2),
-    ]);
-
-  useEffect(() => {
-    const first = setTimeout(push, 8_000);
-    const interval = setInterval(push, 18_000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(interval);
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  return (
-    <div className="fixed top-20 right-4 z-30 space-y-2">
-      <AnimatePresence>
-        {list.map((n, i) => (
-          <motion.div
-            key={n.id}
-            initial={{ opacity: 0, x: 100, scale: 0.8 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0, x: 100, scale: 0.8 }}
-            transition={{
-              type: "spring",
-              stiffness: 300,
-              damping: 20,
-              delay: i * 0.1,
-            }}
-            className="bg-gradient-to-r from-green-500/90 to-emerald-500/90 backdrop-blur-sm text-white px-4 py-3 rounded-lg text-sm font-medium shadow-xl border border-white/20"
-            style={{ zIndex: 50 - i }}
-          >
-            {n.msg}
-          </motion.div>
-        ))}
-      </AnimatePresence>
-    </div>
-  );
-};
-
-/* -------------------------------------------------------------------------- */
-/*                        7. Main LandingPage component                       */
+/*                        3. Main LandingPage component                       */
 /* -------------------------------------------------------------------------- */
 const LandingPage = ({ onSkipForNow }: LandingPageProps) => {
   const { toast } = useToast();
@@ -649,30 +387,6 @@ const LandingPage = ({ onSkipForNow }: LandingPageProps) => {
             friendships.
           </motion.p>
 
-          {/* Live stats */}
-          <motion.div
-            className="flex justify-center items-center space-x-6 text-sm text-white/70"
-            variants={item}
-          >
-            <LocationAwareLiveStatsCounter
-              icon={<Users className="w-4 h-4" />}
-              label="travelers"
-              target={2_420}
-              suffix="+"
-            />
-            <LocationAwareLiveStatsCounter
-              icon={<MapPin className="w-4 h-4" />}
-              label="destinations"
-              target={78}
-              suffix="+"
-            />
-            <LocationAwareLiveStatsCounter
-              icon={<MessageCircle className="w-4 h-4" />}
-              label="active chats"
-              target={189}
-            />
-          </motion.div>
-
           {/* CTA buttons */}
           <motion.div
             className="pt-4 flex flex-col space-y-3 w-full max-w-xs mx-auto"
@@ -712,8 +426,8 @@ const LandingPage = ({ onSkipForNow }: LandingPageProps) => {
           <motion.div variants={item}>
             <p className="text-sm text-white/70 drop-shadow">
               {hasCity
-                ? `Join travelers in ${location.city} and nearby areas`
-                : "Join 2,400+ travelers already exploring together"}
+                ? `Find trips from ${location.city} and nearby areas`
+                : "Find people to share your next trip with"}
             </p>
             <div className="flex justify-center space-x-6 text-xs text-white/50 mt-1">
               <span className="flex items-center gap-1">
@@ -734,14 +448,6 @@ const LandingPage = ({ onSkipForNow }: LandingPageProps) => {
           Safe travels, authentic connections
         </p>
       </footer>
-
-      {/* Social proof overlays */}
-      <LocationAwareLiveActivity
-        city={location.city}
-        state={location.state}
-        loading={locLoading}
-      />
-      <PrivacySafeFloatingNotifications />
 
       {/* PWA prompt */}
       <PWAInstallPrompt />

@@ -6,7 +6,7 @@ interface FooterStats {
   totalTravelers: number;
   totalTrips: number;
   uniqueDestinations: number;
-  averageRating: number;
+  averageRating: number | null; // null until there are reviews
   loading: boolean;
 }
 
@@ -15,7 +15,7 @@ export const useFooterStats = () => {
     totalTravelers: 0,
     totalTrips: 0,
     uniqueDestinations: 0,
-    averageRating: 4.8,
+    averageRating: null,
     loading: true,
   });
 
@@ -56,7 +56,7 @@ export const useFooterStats = () => {
         .from("trip_reviews")
         .select("rating");
 
-      let avgRating = 4.8; // Default rating
+      let avgRating: number | null = null;
 
       if (!reviewsError && reviews && reviews.length > 0) {
         const totalRating = reviews.reduce((sum, r) => sum + (r.rating ?? 0), 0);
@@ -67,7 +67,7 @@ export const useFooterStats = () => {
         totalTravelers: travelersCount || 0,
         totalTrips: tripsCount || 0,
         uniqueDestinations: uniqueDestinations,
-        averageRating: parseFloat(avgRating.toFixed(1)),
+        averageRating: avgRating === null ? null : parseFloat(avgRating.toFixed(1)),
         loading: false,
       };
 
@@ -80,7 +80,7 @@ export const useFooterStats = () => {
         totalTravelers: 0,
         totalTrips: 0,
         uniqueDestinations: 0,
-        averageRating: 4.8,
+        averageRating: null,
         loading: false,
       });
     }

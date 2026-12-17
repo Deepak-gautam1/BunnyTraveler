@@ -17,7 +17,6 @@ import {
   TrendingUp,
   Search,
   MessageCircle,
-  Heart,
   PlusCircle,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -43,8 +42,6 @@ interface TravelStory {
   avatar: string;
   title: string;
   preview: string;
-  likes: number;
-  comments: number;
   timeAgo: string;
   destination: string;
 }
@@ -252,8 +249,6 @@ const CommunityPage = ({ user }: CommunityPageProps) => {
           preview:
             trip.description?.substring(0, 200) + "..." ||
             "No description available",
-          likes: Math.floor(Math.random() * 50) + 5, // Mock likes for now
-          comments: Math.floor(Math.random() * 20) + 1, // Mock comments for now
           timeAgo: timeAgo,
           destination: trip.destination,
         };
@@ -392,24 +387,6 @@ const CommunityPage = ({ user }: CommunityPageProps) => {
               </p>
             </div>
 
-            <div className="flex items-center gap-4 pt-2 border-t">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2 text-muted-foreground hover:text-red-600"
-              >
-                <Heart className="h-4 w-4 mr-2" />
-                {story.likes}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2 text-muted-foreground hover:text-blue-600"
-              >
-                <MessageCircle className="h-4 w-4 mr-2" />
-                {story.comments}
-              </Button>
-            </div>
           </div>
         </div>
       </CardContent>

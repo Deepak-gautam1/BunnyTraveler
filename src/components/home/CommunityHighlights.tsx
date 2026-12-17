@@ -394,12 +394,6 @@ const CommunityHighlights = () => {
                         </p>
                       </div>
                     </div>
-                    <Badge
-                      variant="outline"
-                      className="text-xs bg-green-50 text-green-700 border-green-200"
-                    >
-                      {community.growth} this month
-                    </Badge>
                   </div>
                 </CardContent>
               </Card>

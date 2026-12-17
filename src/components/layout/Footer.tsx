@@ -215,7 +215,7 @@ const Footer = () => {
               {stats.loading ? (
                 <Loader2 className="w-4 h-4 md:w-5 md:h-5 animate-spin mx-auto" />
               ) : (
-                `${stats.averageRating}★`
+                stats.averageRating === null ? "–" : `${stats.averageRating}★`
               )}
             </div>
             <div className="text-[10px] md:text-xs text-gray-400">Rating</div>

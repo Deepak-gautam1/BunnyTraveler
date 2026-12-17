@@ -100,7 +100,7 @@ const AuthGuard = ({ isOpen, onClose, user, actionType }: AuthGuardProps) => {
               <div className="flex justify-center space-x-4 text-xs text-gray-400">
                 <span className="flex items-center">
                   <Users className="w-3 h-3 mr-1" />
-                  2,000+ travelers
+                  Travel in groups
                 </span>
                 <span className="flex items-center">
                   <MapPin className="w-3 h-3 mr-1" />

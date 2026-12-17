@@ -7,7 +7,6 @@ interface TrendingCommunity {
   name: string;
   emoji: string;
   members: number;
-  growth: string;
   slug: string;
   description?: string | null;
 }
@@ -40,20 +39,16 @@ export const useTrendingCommunities = () => {
 
         if (error) throw error;
 
-        // Transform data and calculate growth
+        // Transform data
         const transformedData: TrendingCommunity[] = (data || []).map(
           (community) => {
             const memberCount = community.community_members?.[0]?.count || 0;
-
-            // Calculate mock growth percentage (you can make this real later)
-            const growthPercent = Math.floor(Math.random() * 25) + 10; // 10-35%
 
             return {
               id: community.id,
               name: community.name,
               emoji: community.emoji,
               members: memberCount,
-              growth: `+${growthPercent}%`,
               slug: community.slug,
               description: community.description,
             };

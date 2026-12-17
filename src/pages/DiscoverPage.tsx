@@ -86,7 +86,6 @@ const TripCardWrapper = ({
     id: trip.creator_id,
     name: trip.profiles?.full_name || "A Wanderer",
     avatar: trip.profiles?.avatar_url || "",
-    rating: 4.8,
     verificationBadges: ["verified"],
     isHost: true,
   };

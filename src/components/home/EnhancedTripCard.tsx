@@ -10,7 +10,6 @@ import {
   MessageCircle,
   Heart,
   Shield,
-  Star,
   Users,
   Verified,
   Clock,
@@ -32,7 +31,6 @@ interface EnhancedTripCardProps {
     id: string;
     name: string;
     avatar?: string;
-    rating: number;
     verificationBadges: string[];
     isHost?: boolean;
   };
@@ -434,12 +432,6 @@ const EnhancedTripCard = ({
                       Creator
                     </Badge>
                   )}
-                </div>
-                <div className="flex items-center space-x-2 text-xs text-muted-foreground">
-                  <div className="flex items-center space-x-1">
-                    <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />
-                    <span>{creator.rating.toFixed(1)}</span>
-                  </div>
                 </div>
               </div>
             </div>
