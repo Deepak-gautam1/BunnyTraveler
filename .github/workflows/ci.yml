@@ -27,6 +27,10 @@ jobs:
       - name: Run linter
         run: npm run lint
 
+      # The real types.ts is private, so database types are not checked here.
+      - name: Use placeholder Supabase types
+        run: cp src/integrations/supabase/types.example.ts src/integrations/supabase/types.ts
+
       - name: Type check
         run: npm run typecheck
 

@@ -183,7 +183,7 @@ const RecommendationSection = ({
                   {/* Travel Styles */}
                   {trip.travel_style && trip.travel_style.length > 0 && (
                     <div className="flex flex-wrap gap-1">
-                      {trip.travel_style.slice(0, 2).map((style, index) => (
+                      {trip.travel_style.slice(0, 2).map((style: string, index: number) => (
                         <Badge
                           key={index}
                           variant="secondary"

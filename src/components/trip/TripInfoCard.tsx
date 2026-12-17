@@ -55,7 +55,7 @@ const TripInfoCard = ({
 
           {trip.travel_style && trip.travel_style.length > 0 && (
             <div className="flex flex-wrap gap-2">
-              {trip.travel_style.slice(0, 4).map((style, index) => (
+              {trip.travel_style.slice(0, 4).map((style: string, index: number) => (
                 <Badge key={index} variant="outline" className="text-xs">
                   {style}
                 </Badge>

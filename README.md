@@ -268,8 +268,10 @@ unread message counts. Each subscription is cleaned up on unmount.
 **Error boundary** — A global ErrorBoundary wraps all routes: shows a stack trace
 in dev, a friendly fallback in production.
 
-**TypeScript strict mode** — tsconfig.json has strict: true. `npm run typecheck` currently
-fails because the generated Supabase types file is not in the repo.
+**TypeScript strict mode** — tsconfig.json has strict: true. The generated Supabase types
+are kept private, so CI checks everything except table and column names. To run
+`npm run typecheck` locally, generate them or copy `types.example.ts` to `types.ts`
+in src/integrations/supabase/.
 
 ---
 
