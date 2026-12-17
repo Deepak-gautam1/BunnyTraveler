@@ -6,7 +6,9 @@ SafarSquad is a full-stack social travel app that connects like-minded traveller
 enables real-time group coordination, and features an **agentic AI travel assistant**
 that helps you discover trips, check weather, and plan smarter — all in natural language.
 
-🌐 **Live App:** [safarsquad.in](https://www.safarsquad.in/)
+🌐 **Live App:** [bunny-traveler.vercel.app](https://bunny-traveler.vercel.app/)
+
+> The AI service runs on Render's free plan and sleeps when idle, so the first reply can take about a minute.
 
 ---
 
@@ -50,8 +52,8 @@ that helps you discover trips, check weather, and plan smarter — all in natura
 | 📩 **Join Requests**       | Send, approve, or reject join requests with optional messages                          |
 | 💬 **Real-time Chat**      | Group chat per trip + private DMs between travellers                                   |
 | 🗺️ **Interactive Map**     | Leaflet map with clustered markers, trip popups, and radius search                     |
-| 🤖 **AI Travel Assistant** | Agentic chatbot (GPT-OSS 120B on Groq) with tool-calling, live weather, and smart trip search |
-| 🌤️ **Live Weather**        | Real-time forecasts via FastMCP weather server, triggered directly in chat             |
+| 🤖 **AI Travel Assistant** | Agentic chatbot (GPT-OSS 120B on Groq) with tool-calling, weather, and smart trip search |
+| 🌤️ **Weather**             | Forecasts via a FastMCP weather server, or labelled past-year records when no forecast is available |
 | 🔎 **Semantic Search**     | Hybrid pgvector + PostGIS engine finds trips by meaning and location simultaneously    |
 | 🏘️ **Communities**         | Join travel communities with member management                                         |
 | 🔔 **Notifications**       | Real-time push notifications via Supabase channels                                     |
@@ -77,22 +79,22 @@ User message
 ┌─────────────────────────────────────────────┐
 │            2-Pass Groq Streaming Pipeline   │
 │                                             │
-│  Pass 1 — Tool Resolution                   │
-│  GPT-OSS 120B decides which tools to call   │
-│  (weather, trip search, page context)       │
+│  Before the model                           │
+│  ├── pgvector or PostGIS trip search        │
+│  └── Page context (the trip being viewed)   │
 │                   │                         │
 │                   ▼                         │
-│  Tool Execution (parallel)                  │
-│  ├── FastMCP Weather Server (live forecast) │
-│  ├── pgvector Semantic Trip Search          │
-│  └── Page Context Injection                 │
+│  Pass 1 — GPT-OSS 120B decides on a tool    │
+│  ├── No tool: the answer is sent directly   │
+│  └── Weather or trip comparison: run it     │
 │                   │                         │
-│  Pass 2 — Response Generation               │
+│                   ▼                         │
+│  Pass 2 — only after a tool call            │
 │  Final answer streamed via SSE              │
 └─────────────────────────────────────────────┘
      │
      ▼
-  Streamed response in UI (sub-second latency)
+  Response in the chat UI
 ```
 
 ### Key Capabilities
@@ -100,46 +102,45 @@ User message
 | Capability                    | Details                                                                     |
 | ----------------------------- | --------------------------------------------------------------------------- |
 | 🧠 **Agentic tool-calling**   | Autonomously decides when to call tools vs. respond directly                |
-| 🌤️ **Live weather**           | FastMCP server fetches real-time forecasts for any destination in chat      |
+| 🌤️ **Weather lookup**         | Forecast if available, otherwise clearly labelled records from a past year  |
 | 🔍 **Semantic trip search**   | pgvector finds trips by meaning, not just keywords ("budget Himalaya trek") |
-| 📍 **Geographic filtering**   | PostGIS radius filtering combined with semantic similarity                  |
+| 📍 **Geographic filtering**   | PostGIS radius search answers "near me" questions                           |
 | 🧩 **Page-context injection** | Chatbot reads the current page (e.g., open trip) to answer contextually     |
-| 🎙️ **Voice-to-text input**    | Speak your query — Web Speech API transcribes and sends automatically       |
-| 📡 **SSE streaming**          | Responses stream token-by-token for instant, chat-like feel                 |
+| 🎙️ **Voice-to-text input**    | Speak your query — Web Speech API transcribes it into the chat box          |
+| 📡 **SSE streaming**          | Answers that use a tool stream word by word                                 |
 
 ### Architecture Details
 
-**2-Pass Pipeline** — The first pass sends the user message + available tool schemas to
-GPT-OSS 120B, which returns structured tool calls. Those tools execute in parallel.
-The second pass sends tool results back to the model, which streams the final response.
-This separation keeps tool execution clean and response generation unblocked.
+**2-Pass Pipeline** — The first pass sends the user message, matching trips and tool schemas
+to GPT-OSS 120B. If no tool is needed, that answer is sent straight away. Otherwise the tool
+runs, and a second pass streams the final response from its result.
 
 **FastMCP Weather Server** — A lightweight [FastMCP](https://github.com/jlowin/fastmcp)
-server exposes a get_weather tool over MCP. The chatbot calls it autonomously whenever
-a query involves a destination or travel dates. The backend fetches live forecast data
-and injects it into the second pass.
+server exposes a get_live_weather tool over MCP, using Open-Meteo. If the forecast is
+unavailable or the dates are too far ahead, it returns recorded weather from the same dates
+in a past year, labelled as not a forecast. The model is told to use only the returned data.
 
-**Hybrid Search Engine** — Trip search combines two signals:
+**Hybrid Search Engine** — Trip search has two modes:
 
-- **pgvector** cosine similarity on trip embeddings (title + description + tags)
-- **PostGIS** ST_DWithin geographic radius filter on trip coordinates
+- **pgvector** cosine similarity on trip embeddings for questions about what a trip is like
+- **PostGIS** ST_DWithin radius search for "near me" questions
 
-Both run in a single Supabase RPC call for low-latency results.
+Each runs as a Supabase RPC inside Postgres, so no separate vector database is needed.
 
-**Automated Embedding Pipeline** — When a trip is created or updated, a
+**Automated Embedding Pipeline** — When a trip is created, a
 **Supabase Database Webhook** fires automatically, triggering a direct POST request to the FastAPI /embed-trip endpoint. The Python backend generates a MiniLM vector embedding and writes it back to the trips table. Zero manual indexing required.
 
 **Page-Context Injection** — The frontend serializes the current page's relevant state
 (active trip details) and appends it to the system prompt. The model resolves ambiguous references like "this trip" or "here" naturally without follow-up questions.
 
-**RLHF Telemetry Pipeline** — Every AI interaction is scored for sentiment and response
-quality. Scores are stored in a dedicated Supabase table via the /feedback endpoint, providing a continuous feedback loop for monitoring model drift and response degradation.
+**Feedback** — Users can rate each AI reply with a thumbs up or down. Ratings are stored in a
+Supabase table through the /feedback endpoint, for reviewing weak answers.
 
 ### Voice Input
 
 Click the microphone icon in the chat input to speak your query. The Web Speech API
-transcribes in real time and submits automatically on silence detection. Supported on
-Chrome, Edge, and Android browsers.
+transcribes in real time into the chat box, so you can check the text before sending it.
+It appears only in browsers that support speech recognition.
 
 ## Tech Stack
 
@@ -170,8 +171,8 @@ Chrome, Edge, and Android browsers.
 ### Installation
 
 ```
-git clone https://github.com/dgautam/safarsquad.git
-cd safarsquad
+git clone https://github.com/Deepak-gautam1/BunnyTraveler.git
+cd BunnyTraveler
 npm install
 ```
 
@@ -190,7 +191,8 @@ Create a .env file in the backend root for the FastAPI server:
 ```
 GROQ_API_KEY=your_groq_api_key
 SUPABASE_URL=your_supabase_project_url
-SUPABASE_SERVICE_KEY=your_supabase_service_role_key
+SUPABASE_SERVICE_KEY=your_supabase_secret_key
+EMBED_WEBHOOK_SECRET=any_long_random_string
 ```
 
 ### Running Locally
@@ -238,7 +240,7 @@ src/
 └── tests/              # Vitest unit tests (75 tests across 8 files)
 
 safarsquad-ai/ (Backend)
-├── api.py                 # FastAPI app — CORS, Streaming, Webhooks, RLHF
+├── api.py                 # FastAPI app — CORS, Streaming, Webhooks, Feedback
 ├── chatbot.py             # 2-pass Groq LLM logic & SSE generator
 ├── search.py              # Supabase pgvector & PostGIS handlers
 ├── weather_mcp_client.py  # Async MCP client (spawns server via stdio)
@@ -266,8 +268,8 @@ unread message counts. Each subscription is cleaned up on unmount.
 **Error boundary** — A global ErrorBoundary wraps all routes: shows a stack trace
 in dev, a friendly fallback in production.
 
-**TypeScript strict mode** — tsconfig.json has strict: true. All 0 type errors
-at build time.
+**TypeScript strict mode** — tsconfig.json has strict: true. `npm run typecheck` currently
+fails because the generated Supabase types file is not in the repo.
 
 ---
 
@@ -314,7 +316,7 @@ VITE_SUPABASE_ANON_KEY
 VITE_CHATBOT_API
 ```
 
-The FastAPI + FastMCP server is deployed on **Render** (settings in its `render.yaml`). Set GROQ_API_KEY, SUPABASE_URL, and SUPABASE_SERVICE_KEY in the Render environment variables.
+The FastAPI + FastMCP server is deployed on **Render** (settings in its `render.yaml`). Set GROQ_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_KEY, and EMBED_WEBHOOK_SECRET in the Render environment variables.
 
 ### Supabase Setup
 
@@ -323,7 +325,7 @@ The FastAPI + FastMCP server is deployed on **Render** (settings in its `render.
 3.  Add your domain to **Redirect URLs**
 4.  Enable **Row Level Security** on all tables
 5.  Enable the **pgvector** and **postgis** extensions in Database → Extensions
-6.  Run the database migrations from supabase/migrations/
+6.  Create the tables and RPC functions (the SQL schema is not included in this repo yet)
 7.  Add a **Database Webhook** on the trips table (INSERT) pointing to `https://<your-render-app>.onrender.com/embed-trip`, with an `x-webhook-secret` header that matches `EMBED_WEBHOOK_SECRET`
 
 ---
